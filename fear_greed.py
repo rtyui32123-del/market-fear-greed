@@ -36,6 +36,10 @@ BANDS = [               # (상한 점수, 이름, 색)
     (101, "매우 탐욕", "#c0392b"),
 ]
 
+# 구간별 표정 (화면에만 표시)
+EMOJI = {"매우 공포": "\U0001F631", "공포": "\U0001F628", "중립": "\U0001F610",
+         "탐욕": "\U0001F604", "매우 탐욕": "\U0001F929"}
+
 # 지표 설명 (마우스를 올리거나 클릭하면 표시)
 DESCRIPTIONS = {
     "시장 모멘텀":
@@ -294,14 +298,15 @@ h2{font-size:16px;margin:0 0 12px}
 .score{font-size:56px;font-weight:700;line-height:1}
 .label{color:#fff;padding:6px 14px;border-radius:20px;font-weight:700}
 .simple{color:#888;font-size:12px}
+.face{margin-left:auto;font-size:64px;line-height:1}
 .gauge{position:relative;height:12px;border-radius:6px;margin:18px 0 4px;
   background:linear-gradient(90deg,#1f4e9c 0 25%,#5b8dd6 25% 45%,#8a8a8a 45% 55%,#e08a5b 55% 75%,#c0392b 75% 100%)}
 .pin{position:absolute;top:-5px;width:4px;height:22px;background:#111;border-radius:2px;transform:translateX(-2px)}
 .scale{display:flex;justify-content:space-between;font-size:11px;color:#777;margin-bottom:14px}
-.row{display:grid;grid-template-columns:1fr 34px 64px 62px;gap:8px;align-items:start;
+.row{display:grid;grid-template-columns:1fr 34px 86px 50px;gap:8px;align-items:start;
   padding:10px 4px;border-top:1px solid #eee;font-size:13px}
 .row:hover,.row.open{background:#f7f8fa}
-.colhead{color:#999;font-size:11px;padding:4px;display:grid;grid-template-columns:1fr 34px 64px 62px;gap:8px}
+.colhead{color:#999;font-size:11px;padding:4px;display:grid;grid-template-columns:1fr 34px 86px 50px;gap:8px}
 .num{font-weight:700;text-align:right}
 .w{text-align:right;color:#555}
 .bar{background:#eee;border-radius:4px;height:8px;margin:6px 0 4px}
@@ -348,7 +353,8 @@ def write_html(results, demo, path):
             head = (f'<div class="score" style="color:{color}">{r["total"]:.0f}</div>'
                     f'<div class="label" style="background:{color}">{name}</div>'
                     f'<div class="simple">가중평균 점수<span class="info">i</span><br>'
-                    f'(단순 평균으로는 {r["simple"]:.0f}점)</div>')
+                    f'(단순 평균으로는 {r["simple"]:.0f}점)</div>'
+                    f'<div class="face" title="{name}">{EMOJI[name]}</div>')
         rows = []
         for row in r["rows"]:
             desc = esc(DESCRIPTIONS.get(row["name"], ""))
@@ -365,7 +371,7 @@ def write_html(results, demo, path):
                 f'<div class="bar"><div style="width:{row["score"]:.0f}%;background:{c}"></div></div>'
                 f'<small>{esc(row["detail"])}</small></div>'
                 f'<div class="num">{row["score"]:.0f}</div>'
-                f'<div style="color:{c}">{n}</div>'
+                f'<div style="color:{c}">{EMOJI[n]} {n}</div>'
                 f'<div class="w">{row["weight"] * 100:.0f}%</div>'
                 f'<div class="tip">{tip}</div></div>')
         pos = 0 if r["total"] is None else r["total"]
