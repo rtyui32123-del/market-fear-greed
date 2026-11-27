@@ -316,6 +316,18 @@ document.querySelectorAll('.has-tip').forEach(function(el){
     e.stopPropagation();
   });
 });
+// 새 버전이 게시되었는지 확인하고, 있으면 최신 화면으로 다시 불러옴 (휴대폰 캐시 대비)
+function checkVersion(){
+  if(typeof BUILD==='undefined'||location.protocol==='file:')return;
+  fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(v){
+    v=v.trim();
+    if(v&&v!==BUILD&&new URLSearchParams(location.search).get('v')!==v){
+      location.replace(location.pathname+'?v='+v);
+    }
+  }).catch(function(){});
+}
+checkVersion();
+document.addEventListener('visibilitychange',function(){if(!document.hidden)checkVersion()});
 document.addEventListener('click',function(){
   document.querySelectorAll('.has-tip.open').forEach(function(o){o.classList.remove('open')});
 });
@@ -335,6 +347,8 @@ def weight_sentence(row, years):
 
 def write_html(results, demo, path):
     esc = html_lib.escape
+    build = datetime.now().strftime("%Y%m%d%H%M%S")
+    (Path(path).parent / "version.txt").write_text(build, encoding="utf-8")
     cards = []
     for market, r in results.items():
         if r["total"] is None:
@@ -395,6 +409,7 @@ def write_html(results, demo, path):
 <p class="note">지표 점수: 오늘 값이 최근 2년 중 어느 위치인지를 나타내는 백분위.<br>
 가중치: 과거 기록에서 각 지표가 나머지 지표들의 평균과 같은 방향으로 움직인 정도(상관계수)에 비례. 실행할 때마다 다시 계산하지만 긴 기간을 쓰므로 천천히 변합니다.<br>
 종합 점수: 지표 점수의 가중평균. 시장 분위기를 보는 참고 지표이며, 주가 예측이나 투자 권유가 아닙니다.</p>
+<script>var BUILD="{build}";</script>
 <script>{JS}</script>
 </body></html>"""
     Path(path).write_text(page, encoding="utf-8")
