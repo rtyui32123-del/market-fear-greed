@@ -390,6 +390,12 @@ def write_html(results, demo, path):
 <html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>시장 심리 점수</title>
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#141a30">
+<meta name="apple-mobile-web-app-title" content="심리지표">
+<meta name="mobile-web-app-capable" content="yes">
 <style>{CSS}</style></head><body>
 <h1>시장 심리 점수</h1>
 <p class="sub">생성 시각 {datetime.now().strftime('%Y-%m-%d %H:%M')} / 0에 가까울수록 공포, 100에 가까울수록 탐욕 / 점수나 지표에 마우스를 올리거나 누르면 설명이 나옵니다</p>
