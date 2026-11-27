@@ -275,9 +275,16 @@ def main():
         print("시세를 받아오는 중입니다... (10~30초)")
     results = evaluate(Market(demo=demo))
     print_report(results, demo)
-    out = Path(__file__).resolve().parent / "시장심리_리포트.html"
+    if "--out" in sys.argv:      # 저장 위치 지정:  --out 폴더/파일.html
+        out = Path(sys.argv[sys.argv.index("--out") + 1]).resolve()
+        out.parent.mkdir(parents=True, exist_ok=True)
+    else:
+        out = Path(__file__).resolve().parent / "시장심리_리포트.html"
     write_html(results, demo, out)
     print(f"\n리포트 저장: {out}")
+    if all(r["total"] is None for r in results.values()):
+        # 데이터를 전혀 못 받은 경우: 자동 게시가 빈 화면으로 덮어쓰지 않도록 실패로 종료
+        sys.exit(1)
     if "--no-open" not in sys.argv:
         webbrowser.open(out.as_uri())
 
