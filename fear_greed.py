@@ -223,9 +223,10 @@ def evaluate(mk):
                 ind, detail = fn(mk)
                 hist = score_history(ind)
                 hists[name] = hist
-                rows.append({"name": name, "score": float(hist.iloc[-1]), "detail": detail, "error": None})
+                rows.append({"name": name, "score": float(hist.iloc[-1]), "detail": detail, "error": None,
+                             "prev": float(hist.iloc[-2]) if len(hist) > 1 else None})
             except Exception as e:  # 지표 하나가 실패해도 나머지는 계속
-                rows.append({"name": name, "score": None, "detail": "", "error": str(e)[:60]})
+                rows.append({"name": name, "score": None, "detail": "", "error": str(e)[:60], "prev": None})
         weights, corr = historical_weights(hists) if hists else ({}, {})
         for r in rows:
             r["weight"] = weights.get(r["name"])
@@ -237,6 +238,9 @@ def evaluate(mk):
         results[market] = {
             "rows": rows,
             "total": sum(r["score"] * r["weight"] for r in ok) if enough else None,
+            # 전일 종합 점수: 같은 가중치로 각 지표의 직전 거래일 점수를 가중평균
+            "prev_total": (sum(r["prev"] * r["weight"] for r in ok)
+                           if enough and all(r["prev"] is not None for r in ok) else None),
             "simple": sum(r["score"] for r in ok) / len(ok) if enough else None,
             "used": len(ok),
             "date": max(ends).strftime("%Y-%m-%d") if ends else "-",
@@ -246,6 +250,25 @@ def evaluate(mk):
 
 
 # ---------------------------------------------------------------- 출력
+def delta_text(now, prev):
+    """전일 대비 변화 문구 (콘솔용)"""
+    if now is None or prev is None:
+        return "전일 대비 -"
+    d = round(now) - round(prev)
+    return "전일 대비 변동 없음" if d == 0 else f"전일 대비 {abs(d)}점 {'상승' if d > 0 else '하락'}"
+
+
+def delta_html(now, prev, suffix="점"):
+    """전일 대비 변화 표시 (화면용): 상승은 빨강 ▲, 하락은 파랑 ▼"""
+    if now is None or prev is None:
+        return ""
+    d = round(now) - round(prev)
+    if d == 0:
+        return '<span class="chg flat">- 0</span>'
+    cls, mark = ("up", "\u25B2") if d > 0 else ("down", "\u25BC")
+    return f'<span class="chg {cls}">{mark} {abs(d)}{suffix}</span>'
+
+
 def print_report(results, demo):
     print()
     if demo:
@@ -256,7 +279,7 @@ def print_report(results, demo):
             print(f"{market} : 계산 불가 (받아온 지표 {r['used']}개)")
         else:
             name, _ = label_of(r["total"])
-            print(f"{market} : {r['total']:.0f}점  [{name}]   (단순 평균 {r['simple']:.0f}점, "
+            print(f"{market} : {r['total']:.0f}점  [{name}]  {delta_text(r['total'], r['prev_total'])}   (단순 평균 {r['simple']:.0f}점, "
                   f"기준일 {r['date']}, 가중치 산출 기간 약 {r['years']:.0f}년)")
         print("-" * 76)
         for row in r["rows"]:
@@ -266,7 +289,8 @@ def print_report(results, demo):
                 name, _ = label_of(row["score"])
                 c = "  -  " if row["corr"] is None else f"{row['corr']:+.2f}"
                 print(f"  {row['name']:<28} {row['score']:>3.0f}점 {name:<6} "
-                      f"가중치 {row['weight'] * 100:>4.1f}% (상관 {c})  {row['detail']}")
+                      f"가중치 {row['weight'] * 100:>4.1f}% (상관 {c})  {row['detail']}  "
+                      f"[{delta_text(row['score'], row['prev'])}]")
     print("=" * 76)
     print("0~25 매우 공포 / 25~45 공포 / 45~55 중립 / 55~75 탐욕 / 75~100 매우 탐욕")
     print("시장 분위기를 보는 참고 지표이며, 주가 예측이나 투자 권유가 아닙니다.")
@@ -289,15 +313,18 @@ h2{font-size:16px;margin:0 0 12px}
 .score{font-size:56px;font-weight:700;line-height:1}
 .label{color:#fff;padding:6px 14px;border-radius:20px;font-weight:700}
 .simple{color:#888;font-size:12px}
+.daychg{font-size:14px;color:#444;font-weight:700}
+.chg{font-weight:700;white-space:nowrap} .chg.up{color:#c0392b} .chg.down{color:#1f4e9c} .chg.flat{color:#999}
+.num .chg{font-size:10px}
 .face{margin-left:auto;font-size:64px;line-height:1}
 .gauge{position:relative;height:12px;border-radius:6px;margin:18px 0 4px;
   background:linear-gradient(90deg,#1f4e9c 0 25%,#5b8dd6 25% 45%,#8a8a8a 45% 55%,#e08a5b 55% 75%,#c0392b 75% 100%)}
 .pin{position:absolute;top:-5px;width:4px;height:22px;background:#111;border-radius:2px;transform:translateX(-2px)}
 .scale{display:flex;justify-content:space-between;font-size:11px;color:#777;margin-bottom:14px}
-.row{display:grid;grid-template-columns:1fr 34px 86px 50px;gap:8px;align-items:start;
+.row{display:grid;grid-template-columns:1fr 44px 86px 46px;gap:8px;align-items:start;
   padding:10px 4px;border-top:1px solid #eee;font-size:13px}
 .row:hover,.row.open{background:#f7f8fa}
-.colhead{color:#999;font-size:11px;padding:4px;display:grid;grid-template-columns:1fr 34px 86px 50px;gap:8px}
+.colhead{color:#999;font-size:11px;padding:4px;display:grid;grid-template-columns:1fr 44px 86px 46px;gap:8px}
 .num{font-weight:700;text-align:right}
 .w{text-align:right;color:#555}
 .bar{background:#eee;border-radius:4px;height:8px;margin:6px 0 4px}
@@ -357,7 +384,8 @@ def write_html(results, demo, path):
             name, color = label_of(r["total"])
             head = (f'<div class="score" style="color:{color}">{r["total"]:.0f}</div>'
                     f'<div class="label" style="background:{color}">{name}</div>'
-                    f'<div class="simple">가중평균 점수<span class="info">i</span><br>'
+                    f'<div class="simple"><span class="daychg">전일 대비 {delta_html(r["total"], r["prev_total"]) or "-"}</span><br>'
+                    f'가중평균 점수<span class="info">i</span><br>'
                     f'(단순 평균으로는 {r["simple"]:.0f}점)</div>'
                     f'<div class="face" title="{name}">{EMOJI[name]}</div>')
         rows = []
@@ -375,7 +403,7 @@ def write_html(results, demo, path):
                 f'<div>{esc(row["name"])}<span class="info">i</span>'
                 f'<div class="bar"><div style="width:{row["score"]:.0f}%;background:{c}"></div></div>'
                 f'<small>{esc(row["detail"])}</small></div>'
-                f'<div class="num">{row["score"]:.0f}</div>'
+                f'<div class="num">{row["score"]:.0f}<br>{delta_html(row["score"], row["prev"], "")}</div>'
                 f'<div style="color:{c}">{EMOJI[n]} {n}</div>'
                 f'<div class="w">{row["weight"] * 100:.0f}%</div>'
                 f'<div class="tip">{tip}</div></div>')
@@ -386,7 +414,7 @@ def write_html(results, demo, path):
   <div class="head has-tip" tabindex="0">{head}<div class="tip">{esc(TOTAL_DESCRIPTION)}</div></div>
   <div class="gauge"><div class="pin" style="left:{pos:.0f}%"></div></div>
   <div class="scale"><span>매우 공포</span><span>공포</span><span>중립</span><span>탐욕</span><span>매우 탐욕</span></div>
-  <div class="colhead"><div>지표 (올리거나 누르면 설명)</div><div class="num">점수</div><div>상태</div><div class="w">가중치</div></div>
+  <div class="colhead"><div>지표 (올리거나 누르면 설명)</div><div class="num">점수<br>(전일비)</div><div>상태</div><div class="w">가중치</div></div>
   {''.join(rows)}
   <p class="meta">기준일 {r['date']} / 사용 지표 {r['used']}개 / 가중치 산출 기간 약 {r['years']:.0f}년</p>
 </section>""")
@@ -408,6 +436,7 @@ def write_html(results, demo, path):
 <div class="wrap">{''.join(cards)}</div>
 <p class="note">지표 점수: 오늘 값이 최근 2년 중 어느 위치인지를 나타내는 백분위.<br>
 가중치: 과거 기록에서 각 지표가 나머지 지표들의 평균과 같은 방향으로 움직인 정도(상관계수)에 비례. 실행할 때마다 다시 계산하지만 긴 기간을 쓰므로 천천히 변합니다.<br>
+전일 대비: 직전 거래일 점수와의 차이(\u25B2 상승은 탐욕 쪽, \u25BC 하락은 공포 쪽으로 이동). 장중에는 현재가 기준이라 하루 중에도 바뀝니다.<br>
 종합 점수: 지표 점수의 가중평균. 시장 분위기를 보는 참고 지표이며, 주가 예측이나 투자 권유가 아닙니다.</p>
 <script>var BUILD="{build}";</script>
 <script>{JS}</script>
